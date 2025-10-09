@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+require('dotenv').config();
 
 const app = express();
 
@@ -11,68 +12,95 @@ app.use(cors());
 app.use(express.json());
 app.use(morgan('combined'));
 
-// PostgreSQL configuration
-const dbConfig = {
-  host: process.env.DB_HOST || 'localhost',
-  port: process.env.DB_PORT || 5432,
-  database: process.env.DB_NAME || 'momentum',
-  user: process.env.DB_USER || 'postgres',
-  password: process.env.DB_PASSWORD || 'postgres'
-};
+// Import route modules
+const usersRouter = require('./routes/users');
+const goalsRouter = require('./routes/goals');
+const mentorRouter = require('./routes/mentor');
 
-// In-memory data (simulating PostgreSQL)
-let tasks = [
-  { id: 1, title: "Deploy to AWS EC2", status: "in-progress", priority: "high", created_at: new Date() },
-  { id: 2, title: "Setup CI/CD Pipeline", status: "todo", priority: "medium", created_at: new Date() },
-  { id: 3, title: "PostgreSQL Integration", status: "todo", priority: "high", created_at: new Date() },
-  { id: 4, title: "Docker Configuration", status: "completed", priority: "low", created_at: new Date() }
-];
+// Use routes
+app.use('/api/users', usersRouter);
+app.use('/api/goals', goalsRouter);
+app.use('/api/mentor', mentorRouter);
 
-// Health check
+// Health check endpoint
 app.get('/', (req, res) => {
   res.json({
     status: 'healthy',
     service: 'momentum-backend',
-    version: '1.0.0',
-    database: 'PostgreSQL configured',
+    version: '2.0.0',
+    features: [
+      'User role management',
+      'Goal tracking with GROW framework',
+      'Action steps management',
+      'Monthly checkpoints',
+      'Mentor-mentee relationships',
+      'Mentor feedback system'
+    ],
+    database: 'PostgreSQL connected',
     timestamp: new Date().toISOString()
   });
 });
 
-// Get all tasks
-app.get('/api/tasks', (req, res) => {
+// API documentation endpoint
+app.get('/api', (req, res) => {
   res.json({
-    success: true,
-    count: tasks.length,
-    tasks: tasks
+    message: 'Momentum API v2.0',
+    endpoints: {
+      users: {
+        'POST /api/users/role': 'Create or update user role',
+        'GET /api/users/:userId/role': 'Get user role information',
+        'GET /api/users/:userId/profile': 'Get user profile with statistics'
+      },
+      goals: {
+        'GET /api/goals/user/:userId': 'Get all goals for a user',
+        'POST /api/goals': 'Create a new goal',
+        'GET /api/goals/:goalId/grow': 'Get GROW analysis for a goal',
+        'POST /api/goals/:goalId/grow': 'Save or update GROW analysis',
+        'GET /api/goals/:goalId/steps': 'Get action steps for a goal',
+        'POST /api/goals/:goalId/steps': 'Add a new action step',
+        'PATCH /api/goals/steps/:stepId': 'Update action step completion',
+        'GET /api/goals/:goalId/checkpoints': 'Get monthly checkpoints',
+        'POST /api/goals/:goalId/checkpoints': 'Add or update checkpoint'
+      },
+      mentor: {
+        'GET /api/mentor/:mentorId/mentees': 'Get all mentees for a mentor',
+        'GET /api/mentor/mentee/:menteeId/goals': 'Get mentee goals (for mentor)',
+        'GET /api/mentor/goal/:goalId/details': 'Get detailed goal information',
+        'POST /api/mentor/feedback': 'Add feedback to a goal',
+        'GET /api/mentor/goal/:goalId/feedback': 'Get all feedback for a goal',
+        'POST /api/mentor/relationship': 'Create mentor-mentee relationship'
+      }
+    }
   });
 });
 
-// Create task
-app.post('/api/tasks', (req, res) => {
-  const task = {
-    id: tasks.length + 1,
-    title: req.body.title,
-    status: req.body.status || 'todo',
-    priority: req.body.priority || 'medium',
-    created_at: new Date()
-  };
-  tasks.push(task);
-  res.status(201).json({ success: true, task });
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    error: 'Endpoint not found',
+    message: 'Visit /api for available endpoints'
+  });
 });
 
-// Schedule task for Go service
-app.post('/api/schedule', (req, res) => {
-  res.json({
-    success: true,
-    message: 'Task scheduled for concurrent processing',
-    processing_service: 'Go microservice',
-    workers: 10
+// Error handler
+app.use((err, req, res, next) => {
+  console.error('Server error:', err);
+  res.status(500).json({
+    success: false,
+    error: 'Internal server error',
+    message: err.message
   });
 });
 
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
-  console.log(`Backend API running on port ${PORT}`);
-  console.log(`Database: PostgreSQL (${dbConfig.database})`);
+  console.log(`========================================`);
+  console.log(`Momentum Backend API v2.0`);
+  console.log(`Server running on port ${PORT}`);
+  console.log(`Database: PostgreSQL`);
+  console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+  console.log(`========================================`);
 });
+
+module.exports = app;
