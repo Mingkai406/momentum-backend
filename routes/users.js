@@ -2,12 +2,10 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
 
-// Create or update user role after Cognito registration
 router.post('/role', async (req, res) => {
   try {
     const { user_id, email, role } = req.body;
     
-    // Validate role
     if (!['student', 'mentor'].includes(role)) {
       return res.status(400).json({
         success: false,
@@ -15,7 +13,6 @@ router.post('/role', async (req, res) => {
       });
     }
     
-    // Check if user already exists
     const existing = await pool.query(
       'SELECT id FROM user_roles WHERE user_id = $1',
       [user_id]
@@ -23,13 +20,11 @@ router.post('/role', async (req, res) => {
     
     let result;
     if (existing.rows.length > 0) {
-      // Update existing user
       result = await pool.query(
         'UPDATE user_roles SET email = $1, role = $2 WHERE user_id = $3 RETURNING *',
         [email, role, user_id]
       );
     } else {
-      // Insert new user
       result = await pool.query(
         'INSERT INTO user_roles (user_id, email, role) VALUES ($1, $2, $3) RETURNING *',
         [user_id, email, role]
@@ -49,7 +44,6 @@ router.post('/role', async (req, res) => {
   }
 });
 
-// Get user role information
 router.get('/:userId/role', async (req, res) => {
   try {
     const { userId } = req.params;
@@ -79,12 +73,46 @@ router.get('/:userId/role', async (req, res) => {
   }
 });
 
-// Get user profile with statistics
+router.post('/search-by-email', async (req, res) => {
+  try {
+    const { email } = req.body;
+    
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        error: 'Email is required'
+      });
+    }
+    
+    const result = await pool.query(
+      'SELECT * FROM user_roles WHERE LOWER(email) = LOWER($1)',
+      [email]
+    );
+    
+    if (result.rows.length === 0) {
+      return res.json({
+        success: false,
+        error: 'No user found with this email'
+      });
+    }
+    
+    res.json({
+      success: true,
+      user: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Error searching user by email:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to search user'
+    });
+  }
+});
+
 router.get('/:userId/profile', async (req, res) => {
   try {
     const { userId } = req.params;
     
-    // Get user basic info
     const userResult = await pool.query(
       'SELECT * FROM user_roles WHERE user_id = $1',
       [userId]
@@ -99,7 +127,6 @@ router.get('/:userId/profile', async (req, res) => {
     
     const user = userResult.rows[0];
     
-    // Personal goal statistics (available to everyone)
     const goalsResult = await pool.query(
       'SELECT COUNT(*) as total_goals FROM goals WHERE user_id = $1',
       [userId]
@@ -122,7 +149,6 @@ router.get('/:userId/profile', async (req, res) => {
       }
     };
     
-    // Additional mentor statistics (only for mentors)
     if (user.role === 'mentor') {
       const menteesResult = await pool.query(
         'SELECT COUNT(*) as total_mentees FROM mentor_mentee WHERE mentor_id = $1',
